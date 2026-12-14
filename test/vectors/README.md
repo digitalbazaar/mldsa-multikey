@@ -8,14 +8,16 @@ disk, so they run in Node.js only and are not part of the karma run.
 
 ## Sources
 
-| Directory          | Source                                               | Revision         | License           |
-| ------------------ | ---------------------------------------------------- | ---------------- | ----------------- |
-| `acvp/`            | [usnistgov/ACVP-Server][acvp], `gen-val/json-files/` | commit `c719d09` | NIST (see below)  |
-| `wycheproof/`      | [C2SP/wycheproof][wycheproof], `testvectors_v1/`     | commit `c0cfeee` | Apache-2.0        |
-| `rfc9881/`         | [RFC 9881][rfc9881], Appendix C.2 (extracted)        | October 2025     | IETF Trust        |
-| `rfc9964/`         | [RFC 9964][rfc9964], Appendix A (extracted)          | May 2026         | IETF Trust        |
-| `pq-sign-vectors/` | [quantova-inc/pq-sign-vectors][pq-sign-vectors]      | commit `4f2eec8` | Apache-2.0 OR MIT |
+| Directory                      | Source                                               | Revision         | License                   |
+| ------------------------------ | ---------------------------------------------------- | ---------------- | ------------------------- |
+| `acvp/`                        | [usnistgov/ACVP-Server][acvp], `gen-val/json-files/` | commit `c719d09` | NIST (see below)          |
+| `wycheproof/`                  | [C2SP/wycheproof][wycheproof], `testvectors_v1/`     | commit `c0cfeee` | Apache-2.0                |
+| `rfc9881/`                     | [RFC 9881][rfc9881], Appendix C.2 (extracted)        | October 2025     | IETF Trust                |
+| `rfc9964/`                     | [RFC 9964][rfc9964], Appendix A (extracted)          | May 2026         | IETF Trust                |
+| `pq-sign-vectors/`             | [quantova-inc/pq-sign-vectors][pq-sign-vectors]      | commit `4f2eec8` | Apache-2.0 OR MIT         |
+| `w3c-vc-di-quantum-resistant/` | [w3c/vc-di-quantum-resistant][w3c], `testVectors/`   | commit `464de00` | W3C Software and Document |
 
+[w3c]: https://github.com/w3c/vc-di-quantum-resistant
 [acvp]: https://github.com/usnistgov/ACVP-Server
 [wycheproof]: https://github.com/C2SP/wycheproof
 [rfc9881]: https://www.rfc-editor.org/rfc/rfc9881
@@ -41,6 +43,11 @@ subject to copyright protection within the United States. The Wycheproof and
   genuine signatures over three artifacts, with a tampered copy of each.
   `reject-vectors/` has one valid ML-DSA-65 signature and six malformed ones.
   `ml-dsa-context/` has signatures made with and without a context string.
+- `w3c-vc-di-quantum-resistant/KeysMLDSA.json` has the ML-DSA-44 and ML-DSA-65
+  key pairs of the W3C Quantum-Resistant Cryptosuites specification, as hex and
+  as Multikey values. `signed-mldsa{44,65}-{jcs,rdfc}-2024.json` are the signed
+  example credentials. `hashing-combined.json` has the hash data that each proof
+  signs, so the proofs are verified without canonicalizing the credential.
 
 ## What is not covered
 

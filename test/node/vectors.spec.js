@@ -186,6 +186,106 @@ describe('test vectors', () => {
     }
   });
 
+  // W3C Quantum-Resistant Cryptosuites test vectors. The key file holds the
+  // ML-DSA-44 and ML-DSA-65 key pairs. The signed credentials are verified
+  // against the published hash data, so no canonicalization is needed here.
+  describe('W3C vc-di-quantum-resistant', () => {
+    const directory = 'w3c-vc-di-quantum-resistant';
+    const keys = readJson(`${directory}/KeysMLDSA.json`);
+    const hashData = readJson(`${directory}/hashing-combined.json`);
+    const keySets = [
+      {algorithm: 'ML-DSA-44', name: 'mldsa44'},
+      {algorithm: 'ML-DSA-65', name: 'mldsa65'}
+    ];
+    const suites = [
+      {algorithm: 'ML-DSA-44', suite: 'mldsa44-jcs-2024'},
+      {algorithm: 'ML-DSA-44', suite: 'mldsa44-rdfc-2024'},
+      {algorithm: 'ML-DSA-65', suite: 'mldsa65-jcs-2024'},
+      {algorithm: 'ML-DSA-65', suite: 'mldsa65-rdfc-2024'}
+    ];
+
+    for(const {algorithm, name} of keySets) {
+      const {
+        publicKeyHex, secretSeedHex, publicKeyMultibase, secretKeyMultibase,
+        secretSeedMultibase
+      } = keys[name];
+
+      it(`${algorithm} derives the public key from the seed`, async () => {
+        await expectKeyGeneration({
+          algorithm,
+          seed: hexToBytes(secretSeedHex),
+          publicKey: hexToBytes(publicKeyHex)
+        });
+      });
+
+      // this library carries the seed in `secretKeyMultibase`; the vector
+      // file names that value `secretSeedMultibase`
+      it(`${algorithm} imports and re-exports the Multikey`, async () => {
+        const keyPair = await MldsaMultikey.from({
+          key: {
+            type: 'Multikey',
+            publicKeyMultibase,
+            secretKeyMultibase: secretSeedMultibase
+          }
+        });
+        expect(keyPair.publicKey.algorithm).to.equal(algorithm);
+        expect(keyPair.publicKeyMultibase).to.equal(publicKeyMultibase);
+        expect(keyPair.secretKeyMultibase).to.equal(secretSeedMultibase);
+
+        const exported = await keyPair.export({
+          publicKey: true, secretKey: true
+        });
+        expect(exported.publicKeyMultibase).to.equal(publicKeyMultibase);
+        expect(exported.secretKeyMultibase).to.equal(secretSeedMultibase);
+
+        const raw = await keyPair.export({publicKey: true, raw: true});
+        expect(raw.publicKey).to.deep.equal(hexToBytes(publicKeyHex));
+      });
+
+      // the vector file's `secretKeyMultibase` is the expanded secret key
+      it(`${algorithm} rejects the expanded secret key`, async () => {
+        let err;
+        try {
+          await MldsaMultikey.from({
+            key: {type: 'Multikey', publicKeyMultibase, secretKeyMultibase}
+          });
+        } catch(e) {
+          err = e;
+        }
+        expect(err).to.be.an.instanceof(TypeError);
+        expect(err.message).to.equal('Unsupported secret multikey header.');
+      });
+    }
+
+    for(const {algorithm, suite} of suites) {
+      it(`verifies the ${suite} proof over the published hash data`,
+        async () => {
+          const {proof: {verificationMethod, proofValue}} =
+            readJson(`${directory}/signed-${suite}.json`);
+          const publicKeyMultibase =
+            verificationMethod.slice('did:key:'.length);
+          const keyPair = await MldsaMultikey.from({
+            key: {type: 'Multikey', publicKeyMultibase}
+          });
+          const {publicKey} = await keyPair.export({
+            publicKey: true, raw: true
+          });
+          expect(proofValue[0]).to.equal('u');
+          const signature = base64url.decode(proofValue.slice(1));
+          const data = hexToBytes(hashData[suite]);
+          await expectVerification({
+            algorithm, publicKey, data, signature, expected: true
+          });
+
+          const tampered = new Uint8Array(data);
+          tampered[0] ^= 0x01;
+          await expectVerification({
+            algorithm, publicKey, data: tampered, signature, expected: false
+          });
+        });
+    }
+  });
+
   // Project Wycheproof verification vectors. This library signs and verifies
   // with an empty context only. A case with a non-empty context is run when
   // the vector marks it valid, and it must then fail here. Invalid cases with
