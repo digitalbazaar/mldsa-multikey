@@ -187,12 +187,77 @@ export function testExport({keyType}) {
   });
 }
 
-export function testFrom({serializedKeyPair, id}) {
+export function testFrom({keyType, serializedKeyPair, id}) {
   it('should auto-set key.id based on controller', async () => {
     const {publicKeyMultibase} = serializedKeyPair;
     const keyPair = await MldsaMultikey.from({key: serializedKeyPair});
     _ensurePublicKeyEncoding({keyPair, publicKeyMultibase});
     expect(keyPair.id).to.equal(id);
+  });
+  it('should auto-set key.id to "#vm" for its own did:key', async () => {
+    const {publicKeyMultibase, secretKeyMultibase} = serializedKeyPair;
+    const controller = `did:key:${publicKeyMultibase}`;
+    const keyPair = await MldsaMultikey.from({
+      key: {controller, publicKeyMultibase, secretKeyMultibase}
+    });
+    expect(keyPair.id).to.equal(`${controller}#vm`);
+    expect(keyPair.signer().id).to.equal(`${controller}#vm`);
+    expect((await keyPair.export({publicKey: true})).id)
+      .to.equal(`${controller}#vm`);
+
+    // same result when importing from a JWK
+    const jwk = await MldsaMultikey.toJwk({keyPair});
+    const fromJwk = await MldsaMultikey.fromJwk({jwk, controller});
+    expect(fromJwk.id).to.equal(`${controller}#vm`);
+  });
+  it('should not use "#vm" for the did:key of another key', async () => {
+    const {publicKeyMultibase} = serializedKeyPair;
+    const controller =
+      'did:key:z6MknCCLeeHBUaHu4aHSVLDCYQW9gjVJ7a63FpMvtuVMy53T';
+    const keyPair = await MldsaMultikey.from({
+      key: {controller, publicKeyMultibase}
+    });
+    _ensurePublicKeyEncoding({keyPair, publicKeyMultibase});
+  });
+  it('should not change an explicit key.id', async () => {
+    const {publicKeyMultibase} = serializedKeyPair;
+    const controller = `did:key:${publicKeyMultibase}`;
+    const explicitId = `${controller}#${publicKeyMultibase}`;
+    const keyPair = await MldsaMultikey.from({
+      key: {id: explicitId, controller, publicKeyMultibase}
+    });
+    expect(keyPair.id).to.equal(explicitId);
+  });
+  it('should fail to import a public key with the wrong length', async () => {
+    const {publicKeyMultibase} = serializedKeyPair;
+    const multikey = base64url.decode(publicKeyMultibase.slice(1));
+    const tooLong = new Uint8Array(multikey.length + 1);
+    tooLong.set(multikey);
+    const invalidMultikeys = [
+      multikey.slice(0, 2), multikey.slice(0, -1), tooLong
+    ];
+    for(const invalid of invalidMultikeys) {
+      const publicKey = invalid.slice(2);
+      const jwk = {
+        kty: 'AKP', alg: keyType, pub: base64url.encode(publicKey)
+      };
+      const imports = {
+        from: () => MldsaMultikey.from({
+          key: {publicKeyMultibase: 'u' + base64url.encode(invalid)}
+        }),
+        fromJwk: () => MldsaMultikey.fromJwk({jwk}),
+        fromRaw: () => MldsaMultikey.fromRaw({algorithm: keyType, publicKey})
+      };
+      for(const [name, importFn] of Object.entries(imports)) {
+        let error;
+        try {
+          await importFn();
+        } catch(e) {
+          error = e;
+        }
+        expect(error, name).to.be.an.instanceof(TypeError);
+      }
+    }
   });
   it('should round-trip load exported keys', async () => {
     const keyPair = await MldsaMultikey.generate({
