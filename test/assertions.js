@@ -194,6 +194,40 @@ export function testFrom({serializedKeyPair, id}) {
     _ensurePublicKeyEncoding({keyPair, publicKeyMultibase});
     expect(keyPair.id).to.equal(id);
   });
+  it('should auto-set key.id to "#vm" for its own did:key', async () => {
+    const {publicKeyMultibase, secretKeyMultibase} = serializedKeyPair;
+    const controller = `did:key:${publicKeyMultibase}`;
+    const keyPair = await MldsaMultikey.from({
+      key: {controller, publicKeyMultibase, secretKeyMultibase}
+    });
+    expect(keyPair.id).to.equal(`${controller}#vm`);
+    expect(keyPair.signer().id).to.equal(`${controller}#vm`);
+    expect((await keyPair.export({publicKey: true})).id)
+      .to.equal(`${controller}#vm`);
+
+    // same result when importing from a JWK
+    const jwk = await MldsaMultikey.toJwk({keyPair});
+    const fromJwk = await MldsaMultikey.fromJwk({jwk, controller});
+    expect(fromJwk.id).to.equal(`${controller}#vm`);
+  });
+  it('should not use "#vm" for the did:key of another key', async () => {
+    const {publicKeyMultibase} = serializedKeyPair;
+    const controller =
+      'did:key:z6MknCCLeeHBUaHu4aHSVLDCYQW9gjVJ7a63FpMvtuVMy53T';
+    const keyPair = await MldsaMultikey.from({
+      key: {controller, publicKeyMultibase}
+    });
+    _ensurePublicKeyEncoding({keyPair, publicKeyMultibase});
+  });
+  it('should not change an explicit key.id', async () => {
+    const {publicKeyMultibase} = serializedKeyPair;
+    const controller = `did:key:${publicKeyMultibase}`;
+    const explicitId = `${controller}#${publicKeyMultibase}`;
+    const keyPair = await MldsaMultikey.from({
+      key: {id: explicitId, controller, publicKeyMultibase}
+    });
+    expect(keyPair.id).to.equal(explicitId);
+  });
   it('should round-trip load exported keys', async () => {
     const keyPair = await MldsaMultikey.generate({
       id: 'urn:uuid:f6164de4-e7e9-4f1e-8ce1-e8023a77f626'

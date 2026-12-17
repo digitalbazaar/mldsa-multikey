@@ -81,6 +81,12 @@ const serializedKeyPair = { ... };
 const keyPair = await MldsaMultikey.from(serializedKeyPair);
 ````
 
+If `id` is not set, it is generated from `controller`. If `controller` is the
+`did:key` DID for the key, then the `id` uses the fragment `#vm`, as required by
+the [`did:key` specification](https://w3c-ccg.github.io/did-key-spec/#signature-method-creation-algorithm).
+Otherwise, the fragment is a multibase-encoded SHA-256 multihash of the public
+key.
+
 ### Exporting the public key only
 
 To export just the public key of a pair:
