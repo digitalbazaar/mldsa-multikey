@@ -58,8 +58,8 @@ npm install
 
 To generate a new public/secret key pair:
 
-* `{number} [nistSecurityLevel]` \[Required\] Desired NIST security level used to generate the key:
-  \[2\].
+* `{string} [algorithm]` \[Optional\] ML-DSA parameter set used to generate the
+  key: `'ML-DSA-44'` (default), `'ML-DSA-65'`, or `'ML-DSA-87'`.
 * `{string} [id]` \[Optional\] ID for the generated key.
 * `{string} [controller]` \[Optional\] Controller URI or DID to initialize the
   generated key. (This will be used to generate `id` if it is not explicitly defined.)
@@ -67,7 +67,7 @@ To generate a new public/secret key pair:
 ```js
 import * as MldsaMultikey from '@digitalbazaar/mldsa-multikey';
 
-const keyPair = await MldsaMultikey.generate({nistSecurityLevel: 2});
+const keyPair = await MldsaMultikey.generate({algorithm: 'ML-DSA-44'});
 ```
 
 ### Importing a key pair from storage
@@ -78,8 +78,8 @@ storage, use `.from()`:
 ```js
 const serializedKeyPair = { ... };
 
-const keyPair = await MldsaMultikey.from(serializedKeyPair);
-````
+const keyPair = await MldsaMultikey.from({key: serializedKeyPair});
+```
 
 ### Exporting the public key only
 
@@ -119,7 +119,7 @@ In order to perform a cryptographic signature, you need to create a `sign`
 function, and then invoke it.
 
 ```js
-const keyPair = MldsaMultikey.generate({nistSecurityLevel: 2});
+const keyPair = await MldsaMultikey.generate({algorithm: 'ML-DSA-44'});
 
 const {sign} = keyPair.signer();
 
@@ -135,8 +135,7 @@ In order to verify a cryptographic signature, you need to create a `verify`
 function, and then invoke it (passing it the data to verify, and the signature).
 
 ```js
-const keyPair = MldsaMultikey.generate({nistSecurityLevel: 2});
-
+// `keyPair`, `data`, and `signature` are from the signer example above
 const {verify} = keyPair.verifier();
 
 const valid = await verify({data, signature});
