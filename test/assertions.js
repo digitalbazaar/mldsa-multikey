@@ -46,6 +46,50 @@ export function testSignVerify({id, serializedKeyPair}) {
     const result = await verifier.verify({data: changedData, signature});
     result.should.be.false;
   });
+
+  it('fails if signature has the wrong length', async function() {
+    const data = stringToUint8Array('test 1234');
+    const signature = await signer.sign({data});
+    const result = await verifier.verify(
+      {data, signature: signature.slice(1)});
+    result.should.be.false;
+  });
+
+  it('fails if public key has the wrong length', async function() {
+    const data = stringToUint8Array('test 1234');
+    const signature = await signer.sign({data});
+    const keyPair = await MldsaMultikey.from({key: serializedKeyPair});
+    const {publicKey} = await keyPair.export({publicKey: true, raw: true});
+    const invalid = await MldsaMultikey.fromRaw(
+      {algorithm: signer.algorithm, publicKey: publicKey.slice(1)});
+    const result = await invalid.verifier().verify({data, signature});
+    result.should.be.false;
+  });
+
+  it('should interoperate with the JavaScript fallback', async function() {
+    const data = stringToUint8Array('test 1234');
+    const signature = await signer.sign({data});
+
+    // force the fallback by making native key imports fail
+    const {subtle} = globalThis.crypto;
+    let fallbackSignature;
+    let fallbackResult;
+    subtle.importKey = async () => {
+      throw new Error('Not supported.');
+    };
+    try {
+      const keyPair = await MldsaMultikey.from({key: serializedKeyPair});
+      fallbackSignature = await keyPair.signer().sign({data});
+      fallbackResult = await keyPair.verifier().verify({data, signature});
+    } finally {
+      // remove override to expose the built-in method again
+      delete subtle.importKey;
+    }
+
+    fallbackResult.should.be.true;
+    const result = await verifier.verify({data, signature: fallbackSignature});
+    result.should.be.true;
+  });
 }
 
 export function testAlgorithm({serializedKeyPair, keyType}) {
